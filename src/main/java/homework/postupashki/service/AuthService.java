@@ -16,30 +16,52 @@ public class AuthService {
     // Хранилище токенов (token -> username)
     private final Map<String, String> tokens = new HashMap<>();
 
+    public Map<String, User> getUsers() {
+        return users;
+    }
+
+    public User findById(UUID id){
+        for (User user : users.values()) {
+            if(user.getId().equals(id)) {
+                return user;
+            }            
+        }
+        return null;
+    }
+
     // Регистрация нового пользователя
-    public void register(User user) {
-        if (user == null || user.getUsername() == null || user.getPassword() == null) {
+    public void register(String username, String password) {
+        if (username == null || password == null) {
             throw new IllegalArgumentException("Invalid user data");
         }
-        if (users.containsKey(user.getUsername())) {
+        if (users.containsKey(username)) {
             throw new IllegalArgumentException("Username already exists");
         }
-        users.put(user.getUsername(), user);
+
+        users.put(username, new User(username, password));
     }
 
     // Аутентификация пользователя
-    public String login(User user) {
-        if (user == null || user.getUsername() == null || user.getPassword() == null) {
+    public String login(String username, String password) {
+        if (username == null || password == null) {
             return null; // Невалидные данные
         }
 
-        User registeredUser = users.get(user.getUsername());
-        if (registeredUser != null && registeredUser.getPassword().equals(user.getPassword())) {
-            String token = UUID.randomUUID().toString(); // Генерация уникального токена
-            tokens.put(token, user.getUsername()); // Сохранение токена
+        User registeredUser = users.get(username);
+        if (registeredUser != null && registeredUser.getPassword().equals(password)) {
+            String token = generateUniqueToken(); // Генерация уникального токена
+            tokens.put(token, username); // Сохранение токена
             return token;
         }
         return null; // Неверные учетные данные
+    }
+
+    private String generateUniqueToken() {
+        String token;
+        do {
+            token = UUID.randomUUID().toString(); // Генерируем новый UUID
+        } while (tokens.keySet().contains(token)); // Проверяем, не используется ли этот токен уже
+        return token;
     }
 
     // Проверка валидности токена

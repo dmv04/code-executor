@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/")
@@ -17,16 +18,29 @@ public class AuthController {
     private AuthService authService;
 
     // Регистрация нового пользователя
+
+    @GetMapping("/users/{id}")
+    public ResponseEntity<User> getUser(@PathVariable("id") UUID id) {
+        var user = authService.findById(id);
+        return user != null ? ResponseEntity.ok(user) : ResponseEntity.notFound().build();
+    }
+
+    @GetMapping("/users")
+    public ResponseEntity<Map<String, User>> getAllUsers() {
+        var users = authService.getUsers();
+        return ResponseEntity.ok(users);
+    }
+
     @PostMapping("/register")
-    public ResponseEntity<Void> register(@RequestBody User user) {
-        authService.register(user);
+    public ResponseEntity<Void> register(@RequestParam("username") String username, @RequestParam("password") String password) {
+        authService.register(username, password);
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
     // Аутентификация пользователя
     @PostMapping("/login")
-    public ResponseEntity<Map<String, String>> login(@RequestBody User user) {
-        String token = authService.login(user);
+    public ResponseEntity<Map<String, String>> login(@RequestParam("username") String username, @RequestParam("password") String password) {
+        String token = authService.login(username, password);
         if (token != null) {
             return ResponseEntity.ok(Map.of("token", token)); // Возвращаем токен в формате JSON
         }
