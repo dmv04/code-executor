@@ -1,10 +1,17 @@
 FROM eclipse-temurin:21-jdk AS build
 
+ENV http_proxy=
+ENV https_proxy=
+ENV HTTP_PROXY=
+ENV HTTPS_PROXY=
+
 WORKDIR /build
 
 COPY . .
 
-RUN ./gradlew --no-daemon build
+RUN ./gradlew --no-daemon test build
+
+RUN mkdir -p /tmp && chmod 777 /tmp
 
 FROM eclipse-temurin:21-jdk
 

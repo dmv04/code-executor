@@ -1,0 +1,41 @@
+{
+  "groups": [
+    {
+      "name": "homework.postupashki.docker",
+      "type": "homework.postupashki.config.DockerProperties",
+      "sourceType": "homework.postupashki.config.DockerProperties"
+    }
+  ],
+  "properties": [
+    {
+      "name": "homework.postupashki.docker.max-connections",
+      "type": "java.lang.Integer",
+      "description": "Максимальное число соединений с Docker.",
+      "sourceType": "homework.postupashki.config.DockerProperties"
+    },
+    {
+      "name": "homework.postupashki.docker.connection-timeout-sec",
+      "type": "java.lang.Integer",
+      "description": "Таймаут подключения к Docker (в секундах).",
+      "sourceType": "homework.postupashki.config.DockerProperties"
+    },
+    {
+      "name": "homework.postupashki.docker.response-timeout-sec",
+      "type": "java.lang.Integer",
+      "description": "Таймаут ответа от Docker (в секундах).",
+      "sourceType": "homework.postupashki.config.DockerProperties"
+    },
+    {
+      "name": "homework.postupashki.docker.memory-limit-mb",
+      "type": "java.lang.Integer",
+      "description": "Ограничение памяти контейнера (в мегабайтах).",
+      "sourceType": "homework.postupashki.config.DockerProperties"
+    },
+    {
+      "name": "homework.postupashki.docker.cpu-shares",
+      "type": "java.lang.Integer",
+      "description": "Доля CPU, выделенная контейнеру.",
+      "sourceType": "homework.postupashki.config.DockerProperties"
+    }
+  ]
+}

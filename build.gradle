@@ -1,55 +1,91 @@
 plugins {
-	id 'java'
-	id 'org.springframework.boot' version '3.4.3'
-	id 'io.spring.dependency-management' version '1.1.7'
+    id 'java'
+    id 'checkstyle'
+    id 'org.springframework.boot' version '3.5.0'
+    id 'io.spring.dependency-management' version '1.1.7'
 }
 
 group = 'homework.postupashki'
 version = '0.0.1-SNAPSHOT'
 
 repositories {
-	mavenCentral()
-	maven { url = uri("https://repo.spring.io/milestone") }
-	maven { url = uri("https://repo.spring.io/snapshot") }
-	maven { url 'https://repo.spring.io/release' } // Репозиторий Spring	
-	gradlePluginPortal()
+    mavenCentral()
+    maven { url = uri("https://repo.spring.io/milestone") }
+    maven { url = uri("https://repo.spring.io/snapshot") }
+    maven { url 'https://repo.spring.io/release' }
+    gradlePluginPortal()
 }
 
 springBoot {
     mainClass = 'homework.postupashki.App'
 }
 
+bootRun {
+    systemProperty 'spring.data.redis.host', 'localhost'
+}
+
 dependencies {
-	implementation 'org.apache.httpcomponents.client5:httpclient5:5.4.2'
-	implementation("com.github.docker-java:docker-java:3.4.2")
-	implementation 'com.github.docker-java:docker-java-transport-httpclient5:3.3.0'
-	implementation 'javax.ws.rs:javax.ws.rs-api:2.1.1'
-	implementation 'org.springframework.boot:spring-boot-starter-websocket:3.4.3'
-	implementation 'org.springframework.amqp:spring-rabbit:3.2.3'
-	implementation 'org.json:json:20250107'
-	implementation 'com.rabbitmq:amqp-client:5.25.0'
-	implementation 'nz.net.ultraq.thymeleaf:thymeleaf-layout-dialect:3.4.0'
-	implementation 'org.springframework.boot:spring-boot-starter-validation:3.4.3'
-	implementation 'org.springframework.boot:spring-boot-starter-thymeleaf:3.4.3'
-	implementation 'com.fasterxml.jackson.core:jackson-databind:2.18.3'
-	implementation 'org.springframework.security:spring-security-crypto:6.4.3'
-	implementation 'org.springframework.security:spring-security-core:6.4.3'
-	implementation 'org.springframework.boot:spring-boot-starter-security'
-	implementation 'org.sodeac:org.sodeac.dbschema.driver.postgresql:1.0.0'
-	implementation("org.postgresql:postgresql:42.7.3")
-	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.7.0'
-	implementation 'org.springframework.boot:spring-boot-starter-web'
-	compileOnly 'org.projectlombok:lombok'
-	developmentOnly 'org.springframework.boot:spring-boot-devtools'
-	annotationProcessor 'org.projectlombok:lombok'
-	runtimeOnly("org.postgresql:postgresql")
-	testImplementation 'org.springframework.boot:spring-boot-starter-test'
-	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    // Spring Boot starters
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
-    implementation 'com.google.code.gson:gson:2.10.1'
-    testImplementation 'io.rest-assured:rest-assured:5.3.1'
+    implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    
+    // Monitoring
+    implementation 'io.micrometer:micrometer-registry-prometheus'
+    
+    // Redis
+    implementation 'io.lettuce:lettuce-core'
+    
+    // Docker
+    implementation 'com.github.docker-java:docker-java-core:3.3.0'
+    implementation 'com.github.docker-java:docker-java-transport-zerodep:3.3.0'
+    implementation 'org.apache.commons:commons-compress:1.26.1'
+
+    // Messaging
+    implementation 'org.springframework.amqp:spring-rabbit'
+    implementation 'com.rabbitmq:amqp-client'
+    
+    // Thymeleaf
+    implementation 'nz.net.ultraq.thymeleaf:thymeleaf-layout-dialect'
+    
+    // Database
+    implementation "org.postgresql:postgresql"
+    runtimeOnly "com.h2database:h2"
+    
+    // SpringDoc OpenAPI (используем BOM для управления версиями)
+    implementation platform('org.springdoc:springdoc-openapi-starter-webmvc-ui:2.7.0')
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui'
+    
+    // Swagger Core (Jakarta EE)
+    implementation 'io.swagger.core.v3:swagger-core-jakarta:2.2.20'
+    implementation 'io.swagger.core.v3:swagger-annotations-jakarta:2.2.20'
+    implementation 'io.swagger.core.v3:swagger-models-jakarta:2.2.20'
+    
+    // Development
+    compileOnly 'org.projectlombok:lombok'
+    developmentOnly 'org.springframework.boot:spring-boot-devtools'
+    annotationProcessor 'org.projectlombok:lombok'
+    
+    // Testing
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.security:spring-security-test'
+    testImplementation "org.mockito:mockito-core"
+    testImplementation 'com.h2database:h2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation 'org.testcontainers:junit-jupiter:1.19.3'
+    
+    // Utilities
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.17.2'
 }
 
 tasks.named('test') {
-	useJUnitPlatform()
+    useJUnitPlatform()
+}
+
+checkstyle {
+    toolVersion = "10.12.4"
 }

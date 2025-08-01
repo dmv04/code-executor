@@ -1,0 +1,161 @@
+openapi: 3.0.0
+info:
+  title: Code Execution & Auth API
+  description: API для отправки кода на выполнение и аутентификации пользователей
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+    description: Локальный сервер
+tags:
+  - name: Code Execution
+    description: Операции с выполнением кода
+  - name: Authentication
+    description: Регистрация и авторизация пользователей
+
+paths:
+  /submit-code:
+    post:
+      tags:
+        - Code Execution
+      summary: Отправить код на выполнение
+      description: Создает задачу на выполнение кода и возвращает ID задачи
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeRequest'
+      responses:
+        '200':
+          description: Задача создана
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: "550e8400-e29b-41d4-a716-446655440000"
+        '400':
+          description: Неверный формат запроса
+
+  /check-result/{taskId}:
+    get:
+      tags:
+        - Code Execution
+      summary: Проверить результат выполнения задачи
+      description: Возвращает результат выполнения задачи по её ID
+      parameters:
+        - in: path
+          name: taskId
+          required: true
+          schema:
+            type: string
+          description: UUID задачи
+      responses:
+        '200':
+          description: Результат выполнения
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: "Результат вычислений или 'Result not found'"
+        '404':
+          description: Задача не найдена
+
+  /register:
+    post:
+      tags:
+        - Authentication
+      summary: Зарегистрировать нового пользователя
+      description: Создает учетную запись пользователя
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationRequest'
+      responses:
+        '200':
+          description: Пользователь зарегистрирован
+        '400':
+          description: Неверные данные пользователя
+        '409':
+          description: Пользователь уже существует
+
+  /login:
+    post:
+      tags:
+        - Authentication
+      summary: Авторизовать пользователя
+      description: Проверяет учетные данные и устанавливает сессионную куку
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '302':
+          description: Успешный вход (редирект на /)
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: "X-Session-ID=abc123; Path=/; Max-Age=3600; HttpOnly"
+        '400':
+          description: Неверный формат запроса
+        '401':
+          description: Неверные учетные данные
+        '403':
+          description: Уже авторизован (активная сессия)
+
+components:
+  schemas:
+    CodeRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          description: Исходный код для выполнения
+          example: "print('Hello, World!')"
+        language:
+          type: string
+          description: Язык программирования
+          example: "python"
+      required:
+        - code
+        - language
+
+    RegistrationRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 20
+          example: "user123"
+        password:
+          type: string
+          minLength: 6
+          format: password
+          example: "securePassword123"
+        email:
+          type: string
+          format: email
+          example: "user@example.com"
+      required:
+        - username
+        - password
+        - email
+
+    LoginRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          example: "user123"
+        password:
+          type: string
+          format: password
+          example: "securePassword123"
+      required:
+        - username
+        - password

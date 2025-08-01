@@ -1,63 +1,51 @@
 package homework.postupashki.config;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.authentication.AuthenticationProvider;
-import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-
-import homework.postupashki.service.CustomUserDetailsService;
-import lombok.AllArgsConstructor;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import homework.postupashki.service.AuthService;
+import homework.postupashki.service.RedisAuthFilter;
+import lombok.RequiredArgsConstructor;
 
 @Configuration
-@AllArgsConstructor
 @EnableWebSecurity
+@RequiredArgsConstructor
 public class SecurityConfig {
 
-        @Autowired
-        private final CustomUserDetailsService appUserService;
+    private final AuthService authService;
 
-        @Bean
-        public UserDetailsService userDetailsService() {
-                return appUserService;
-        }
+    private final RedisAuthFilter redisAuthFilter;
 
-        @Bean
-        public AuthenticationProvider authenticationProvider() {
-                DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
-                provider.setUserDetailsService(appUserService);
-                provider.setPasswordEncoder(passwordEncoder());
-                return provider;
-        }
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        http
+                .csrf(csrf -> csrf.disable())
+                .addFilterBefore(redisAuthFilter, UsernamePasswordAuthenticationFilter.class)
+                .formLogin(login -> login.disable())
+                .logout(logout -> logout
+                        .logoutUrl("/logout")
+                        .logoutSuccessUrl("/login?logout")
+                        .deleteCookies("X-Session-ID")
+                        .invalidateHttpSession(true)
+                        .permitAll()
+                        .addLogoutHandler((request, response, authentication) -> {
+                            String sessionId = "some-session-id";
+                            if (sessionId != null) {
+                                authService.logout("session:" + sessionId);
+                            }
+                        }))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/logout", "/login?logout").permitAll()
+                        .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-resources/**", "/webjars/**",
+                        "/openapi.yml", "/").permitAll()
+                        .requestMatchers("/login", "/register").permitAll()
+                        .requestMatchers("/css/**", "/js/**").permitAll()
+                        .requestMatchers("/submit-code", "/check-result/**").authenticated()
+                        .anyRequest().authenticated());
 
-        @Bean
-        public PasswordEncoder passwordEncoder() {
-                return new BCryptPasswordEncoder();
-        }
-
-        @Bean
-        public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
-                return httpSecurity
-                        .csrf(csrf -> csrf.disable())
-                        .authorizeHttpRequests(registry -> {
-                            registry.requestMatchers("/ws/**").permitAll();
-                            registry.requestMatchers("/api/**").permitAll();
-                            registry.requestMatchers("/css/**", "/js/**").permitAll();
-                            registry.requestMatchers("/register", "/css/**", "/js/**").permitAll();
-                            registry.anyRequest().authenticated();
-                        })
-                        .formLogin(httpForm -> {
-                            httpForm.loginPage("/login").permitAll();
-                            httpForm.defaultSuccessUrl("/index");
-
-                        })
-                        .build();
-        }
-
+        return http.build();
+    }
 }

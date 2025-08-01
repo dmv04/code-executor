@@ -1,140 +1,182 @@
 package homework.postupashki.service;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-
-import org.springframework.stereotype.Component;
-
 import com.github.dockerjava.api.DockerClient;
-import com.github.dockerjava.core.DefaultDockerClientConfig;
-import com.github.dockerjava.core.DockerClientBuilder;
-import com.github.dockerjava.core.DockerClientConfig;
-import com.github.dockerjava.httpclient5.ApacheDockerHttpClient;
 import com.github.dockerjava.api.command.CreateContainerResponse;
 import com.github.dockerjava.api.command.InspectContainerResponse;
-import com.github.dockerjava.api.command.PullImageResultCallback;
 import com.github.dockerjava.api.exception.NotFoundException;
-import com.github.dockerjava.api.model.Bind;
+import com.github.dockerjava.core.DefaultDockerClientConfig;
+import com.github.dockerjava.core.DockerClientImpl;
+import com.github.dockerjava.zerodep.ZerodepDockerHttpClient;
+
+import homework.postupashki.config.DockerConfig;
+
 import com.github.dockerjava.api.model.Frame;
-import com.github.dockerjava.api.model.Volume;
+import com.github.dockerjava.api.model.HostConfig;
+
+import jakarta.annotation.PostConstruct;
 import com.github.dockerjava.api.async.ResultCallback;
+
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
+import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream;
+import org.springframework.stereotype.Component;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeUnit;
 
 @Component
 public class DockerManager {
+    private DockerClient dockerClient;
+    private final DockerConfig dockerConfig;
 
-    private static DockerClient dockerClient;
-
-    // Приватный конструктор для предотвращения создания экземпляров
-    private DockerManager() {}
-
-    public static synchronized DockerClient getDockerClient() {
-        if (dockerClient == null) {
-            dockerClient = createDockerClient();
-        }
-        return dockerClient;
+    public DockerManager(DockerConfig dockerConfig) {
+        this.dockerConfig = dockerConfig;
     }
 
-    private static DockerClient createDockerClient() {
-        DockerClientConfig config = DefaultDockerClientConfig.createDefaultConfigBuilder()
-                .withDockerHost("tcp://localhost:2375")
-                .build();
-
-        ApacheDockerHttpClient httpClient = new ApacheDockerHttpClient.Builder()
-                .dockerHost(config.getDockerHost())
-                .sslConfig(config.getSSLConfig())
-                .maxConnections(100)
-                .connectionTimeout(Duration.ofSeconds(30))
-                .responseTimeout(Duration.ofSeconds(45))
-                .build();
-
-        return DockerClientBuilder.getInstance(config)
-                .withDockerHttpClient(httpClient)
-                .build();
+    @PostConstruct
+    public void init() {
+        this.dockerClient = createDockerClient();
     }
 
-    public static void closeDockerClient() {
-        if (dockerClient != null) {
-            try {
-                dockerClient.close();
-            } catch (IOException e) {
-                // TODO Auto-generated catch block
-                e.printStackTrace();
-            }
-        }
-    }
-
-    static {
-        Runtime.getRuntime().addShutdownHook(new Thread(DockerManager::closeDockerClient));
-    }
-
-    public void pullImageIfNeeded(String imageName) {
+    private DockerClient createDockerClient() {
         try {
-            getDockerClient().inspectImageCmd(imageName).exec();
+            DefaultDockerClientConfig config = DefaultDockerClientConfig.createDefaultConfigBuilder()
+                    .withDockerHost("unix:///var/run/docker.sock")
+                    .build();
+
+            return DockerClientImpl.getInstance(
+                    config,
+                    new ZerodepDockerHttpClient.Builder()
+                            .dockerHost(config.getDockerHost())
+                            .build());
         } catch (Exception e) {
-            System.out.println("Pulling image: " + imageName);
-            try {
-                getDockerClient().pullImageCmd(imageName)
-                        .exec(new PullImageResultCallback())
-                        .awaitCompletion();
-            } catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-                throw new RuntimeException("Failed to pull image: " + imageName, ex);
-            }
+            throw new RuntimeException("Failed to create Docker client", e);
         }
     }
 
-    public CreateContainerResponse createContainer(String imageName, String[] cmd, String hostPath) {
-        return getDockerClient().createContainerCmd(imageName)
-                .withCmd(cmd)
-                .withBinds(new Bind(hostPath, new Volume("/app")))
-                .withMemory(100 * 1024 * 1024L)
-                .withCpuShares(512)
-                .exec();
-    }
+    public CreateContainerResponse createContainer(String language) {
+        String imageName = getImageName(language);
+        String[] cmd = getCommand(language);
 
-    public void startContainer(String containerId) {
-        getDockerClient().startContainerCmd(containerId).exec();
+        long memoryInBytes = (long) dockerConfig.getMemoryLimitMb();
+
+        HostConfig hostConfig = HostConfig.newHostConfig()
+                .withMemory(memoryInBytes)
+                .withCpuShares(dockerConfig.getCpuShares());
+
+        return dockerClient.createContainerCmd(imageName)
+                .withHostConfig(hostConfig)
+                .withCmd(cmd)
+                .withWorkingDir("/app")
+                .exec();
     }
 
     public void removeContainer(String containerId) {
         try {
-            InspectContainerResponse inspectResponse = getDockerClient().inspectContainerCmd(containerId).exec();
-            if (inspectResponse.getState().getRunning()) {
-                getDockerClient().stopContainerCmd(containerId).exec();
+            InspectContainerResponse inspect = dockerClient.inspectContainerCmd(containerId).exec();
+            if (inspect.getState().getRunning()) {
+                dockerClient.stopContainerCmd(containerId).exec();
             }
-            getDockerClient().removeContainerCmd(containerId).exec();
+            dockerClient.removeContainerCmd(containerId).exec();
         } catch (NotFoundException e) {
-            System.out.println("Container already removed or does not exist.");
+            System.out.println("Container not found or already removed");
+        } catch (Exception e) {
+            System.err.println("Error removing container: " + e.getMessage());
+        }
+    }
+
+    public void startContainer(String containerId, long timeoutSeconds) {
+        dockerClient.startContainerCmd(containerId).exec();
+
+        try {
+            boolean finished = dockerClient.waitContainerCmd(containerId)
+                    .exec(new ResultCallback.Adapter<>())
+                    .awaitCompletion(timeoutSeconds, TimeUnit.SECONDS);
+
+            if (!finished) {
+                System.out.println("Container took too long. Stopping it...");
+                removeContainer(containerId);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Interrupted while starting container", e);
+        }
+    }
+
+    public void waitContainer(String containerId, long timeoutSeconds) {
+        try {
+            dockerClient.waitContainerCmd(containerId)
+                    .exec(new ResultCallback.Adapter<>() {
+                    })
+                    .awaitCompletion(timeoutSeconds, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            System.err.println("Timeout waiting for container: " + containerId);
+            throw new RuntimeException("Container timed out", e);
         }
     }
 
     public String getLogs(String containerId) {
-        try {
-            Thread.sleep(2500);
-        } catch (InterruptedException e) {
-            // TODO Auto-generated catch block
-            e.printStackTrace();
+        StringBuilder logs = new StringBuilder();
+        try (ResultCallback.Adapter<Frame> callback = new ResultCallback.Adapter<>() {
+            @Override
+            public void onNext(Frame frame) {
+                logs.append(new String(frame.getPayload(), StandardCharsets.UTF_8));
+            }
+        }) {
+            dockerClient.logContainerCmd(containerId)
+                    .withStdOut(true)
+                    .withStdErr(true)
+                    .withFollowStream(true)
+                    .exec(callback)
+                    .awaitCompletion();
+        } catch (Exception e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Failed to get logs", e);
         }
-    StringBuilder logs = new StringBuilder();
-    try (ResultCallback.Adapter<Frame> callback = new ResultCallback.Adapter<>() {
-        @Override
-        public void onNext(Frame frame) {
-            logs.append(new String(frame.getPayload(), StandardCharsets.UTF_8));
-        }
-    }) {
-        getDockerClient().logContainerCmd(containerId)
-                .withStdOut(true)
-                .withStdErr(true)
-                .exec(callback)
-                .awaitCompletion();
-    } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-        throw new RuntimeException("Interrupted while reading logs", e);
-    } catch (IOException e1) {
-        // TODO Auto-generated catch block
-        e1.printStackTrace();
+        return logs.toString();
     }
-    return logs.toString();
-}
+
+    private String getImageName(String language) {
+        return switch (language.toLowerCase()) {
+            case "python" -> "python:3.9-slim";
+            case "java" -> "eclipse-temurin:21-jdk";
+            case "go" -> "golang:latest";
+            case "cpp" -> "gcc:latest";
+            default -> throw new IllegalArgumentException("Unsupported language: " + language);
+        };
+    }
+
+    private String[] getCommand(String language) {
+        return switch (language.toLowerCase()) {
+            case "python" -> new String[] {"python", "code.py" };
+            case "java" -> new String[] {"sh", "-c", "javac *.java && java $(basename *.java .java)" };
+            case "go" -> new String[] {"go", "run", "main.go" };
+            case "cpp" -> new String[] {"sh", "-c", "g++ code.cpp -o code && ./code" };
+            default -> throw new IllegalArgumentException("Unsupported language: " + language);
+        };
+    }
+
+    public byte[] createTarArchive(String fileName, String content) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (TarArchiveOutputStream tar = new TarArchiveOutputStream(out)) {
+            tar.setLongFileMode(TarArchiveOutputStream.LONGFILE_GNU);
+
+            TarArchiveEntry entry = new TarArchiveEntry(fileName);
+            byte[] data = content.getBytes();
+            entry.setSize(data.length);
+            tar.putArchiveEntry(entry);
+            tar.write(data);
+            tar.closeArchiveEntry();
+        }
+        return out.toByteArray();
+    }
+
+    public void copyArchiveToContainer(String containerId, byte[] tarArchive) {
+        dockerClient.copyArchiveToContainerCmd(containerId)
+                    .withTarInputStream(new ByteArrayInputStream(tarArchive))
+                    .withRemotePath("/app/")
+                    .exec();
+    }
 }

@@ -5,27 +5,29 @@ import org.springframework.web.bind.annotation.GetMapping;
 
 @Controller
 public class ContentController {
-    
+
     @GetMapping("/login")
-    public String login(){
+    public String login() {
         return "login";
     }
-    
+
     @GetMapping("/register")
-    public String signup(){
+    public String signup() {
         return "signup";
     }
+
     @GetMapping("/index")
-    public String home(){
+    public String home() {
         return "index";
     }
-    @GetMapping("/test")
-    public String test(){
-        return "test";
+
+    @GetMapping("/")
+    public String redirectToIndex() {
+        return "redirect:/index";
     }
-    @GetMapping("/result")
-    public String result(){
-        return "result";
+
+    @GetMapping("/code-examples")
+    public String examples() {
+        return "examples";
     }
-    
 }

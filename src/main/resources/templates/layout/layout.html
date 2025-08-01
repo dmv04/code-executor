@@ -1,25 +1,23 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org"
-      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout">
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout">
+
 <head>
     <meta charset="UTF-8">
     <link rel="stylesheet" href="/css/layout.css">
 </head>
+
 <body>
     <header>
         <h1>Code Compiler and Runner</h1>
         <nav>
-            <a href="/">Home</a>
-            <a href="/about">About</a>
-            <a href="/contact">Contact</a>
+            <a href="/index">Home</a>
+            <a href="/code-examples">Code Examples</a>
         </nav>
         <div th:if="${isAuthenticated}">
             Logged in as: <span th:text="${username}"></span>
-            <a href="/logout">Logout</a>
-        </div>
-        <div th:unless="${isAuthenticated}">
-            Not logged in
-            <a href="/login">Login</a>
+            <form th:action="@{/logout}" method="post" style="display: inline;">
+                <button type="submit" class="link-button">Logout</button>
+            </form>
         </div>
     </header>
     <div layout:fragment="content">
@@ -28,4 +26,5 @@
         &copy; 2025
     </footer>
 </body>
+
 </html>

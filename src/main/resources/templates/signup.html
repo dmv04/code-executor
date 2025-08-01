@@ -1,86 +1,173 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
-  <title>Signup Form</title>
-  <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
-  <script nomodule src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
-  <link rel="stylesheet" href="/css/style.css">
-  <script src="/js/signup.js" defer></script>
+  <title>Sign Up</title>
+  <script type="module" src="https://unpkg.com/ionicons @7.1.0/dist/ionicons/ionicons.esm.js"></script>
+  <script nomodule src="https://unpkg.com/ionicons @7.1.0/dist/ionicons/ionicons.js"></script>
+  <link rel="stylesheet" href="/css/auth.css" />
 </head>
+
 <body>
   <section>
-    <form action="/register" method="post">
-      <h1>Sign Up</h1>
-        <div class="inputbox">
-            <ion-icon name="person-outline"></ion-icon>
-            <input type="text" id= "username" name="username" required>
-            <label for="">Name</label>
-        </div>
-        <div class="inputbox">
-            <ion-icon name="mail-outline"></ion-icon>
-            <input type="email" id="email" name="email" required>
-            <label for="">Email</label>
-        </div>
-        
-        <div class="inputbox">
-            <ion-icon name="lock-closed-outline"></ion-icon>
-            <input type="password" id="password" name="password" required>
-            <label for="">Password</label>
-        </div>  
-        <div class="inputbox">
-          <ion-icon name="lock-closed-outline"></ion-icon>
-          <input type="password" id="passwordcon" name="passwordcon" required>
-          <label for="">Confirm Password</label>
-      </div>  
-        <button id= "submit" type="submit">Sign Up</button>
+    <form id="registerForm">
+      <h1>Create Account</h1>
+
+      <!-- Сообщение об ошибке -->
+      <div id="error-message" class="error-message"></div>
+
+      <!-- Имя пользователя -->
+      <div class="inputbox">
+        <ion-icon name="person-outline"></ion-icon>
+        <input type="text" id="username" name="username" required minlength="3" maxlength="20">
+        <label for="username">Username</label>
+      </div>
+
+      <!-- Email -->
+      <div class="inputbox">
+        <ion-icon name="mail-outline"></ion-icon>
+        <input type="email" id="email" name="email" required>
+        <label for="email">Email</label>
+      </div>
+
+      <!-- Пароль -->
+      <div class="inputbox">
+        <ion-icon name="lock-closed-outline"></ion-icon>
+        <input type="password" id="password" name="password" required minlength="8">
+        <label for="password">Password</label>
+      </div>
+
+      <!-- Подтверждение пароля -->
+      <div class="inputbox">
+        <ion-icon name="lock-closed-outline"></ion-icon>
+        <input type="password" id="passwordcon" name="passwordcon" required minlength="8">
+        <label for="passwordcon">Confirm Password</label>
+      </div>
+
+      <!-- Кнопка регистрации -->
+      <button type="submit" id="submit-btn">Sign Up</button>
+
+      <!-- Ссылка на вход -->
       <div class="register">
         <p>Already have an account? <a href="/login">Log In</a></p>
       </div>
     </form>
   </section>
-</body>
-</html>
-<script>
-  const submitButton = document.getElementById("submit");
-  submitButton.addEventListener('click',(event)=>{
-  event.preventDefault();
-    const username = document.getElementById('username').value;
-    const password = document.getElementById('password').value;
-    const confirmPassword = document.getElementById('passwordcon').value;
-    const email = document.getElementById('email').value;
-    const data ={
-      username,
-      email,
-      password
-    }
-    
-    if(password == confirmPassword){
-      const jsonData = JSON.stringify(data);
-      fetch('/register', {
-        method: 'POST',
-        headers:{
-          'Content-Type': 'application/json'
-        },
-        body: jsonData
-      })
-      .then(response => {
-        if (response.ok || response.status === 201) {
-            alert("Registration successful! Redirecting to login page...");
-            window.location.href = "/login";
-        } else {
-            return response.json().then(errorData => {
-                throw new Error(errorData.message || "An error occurred during registration.");
-            });
-        }
-    })
-    .catch(error => {
-        console.error("Error:", error);
-        alert(error.message);
-    });
-    }
-    
-  })
 
-  
-</script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      const form = document.getElementById('registerForm');
+      const errorElement = document.getElementById('error-message');
+      const submitBtn = document.getElementById('submit-btn');
+
+      // Плавное появление формы
+      const section = document.querySelector('section');
+      setTimeout(() => {
+        section.style.transition = 'opacity 0.5s ease';
+        section.style.opacity = 1;
+      }, 100);
+
+      // Обработка отправки формы
+      form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        submitBtn.disabled = true;
+        errorElement.textContent = '';
+
+        // Получаем элементы и их значения безопасно
+        const usernameInput = document.getElementById('username');
+        const emailInput = document.getElementById('email');
+        const passwordInput = document.getElementById('password');
+        const passwordConfirmInput = document.getElementById('passwordcon');
+
+        // Проверяем наличие всех полей
+        if (!usernameInput || !emailInput || !passwordInput || !passwordConfirmInput) {
+          showError('Some form fields are missing.');
+          submitBtn.disabled = false;
+          return;
+        }
+
+        const username = usernameInput.value.trim() || '';
+        const email = emailInput.value.trim() || '';
+        const password = passwordInput.value.trim() || '';
+        const passwordCon = passwordConfirmInput.value.trim() || '';
+
+        // Валидация на стороне клиента
+        if (!username || !email || !password || !passwordCon) {
+          showError('All fields are required.');
+          submitBtn.disabled = false;
+          return;
+        }
+
+        if (username.length < 3) {
+          showError('Username must be at least 3 characters.');
+          submitBtn.disabled = false;
+          return;
+        }
+
+        if (password.length < 8) {
+          showError('Password must be at least 8 characters.');
+          submitBtn.disabled = false;
+          return;
+        }
+
+        if (password !== passwordCon) {
+          showError('Passwords do not match.');
+          submitBtn.disabled = false;
+          return;
+        }
+
+        // Формируем данные для отправки
+        const formData = {
+          username,
+          email,
+          password,
+          passwordcon: passwordCon // ← важно! имя поля должно совпадать с @JsonProperty на сервере
+        };
+
+        console.log('FormData:', formData);
+
+        try {
+          const response = await fetch('/register', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(formData)
+          });
+
+          const contentType = response.headers.get('content-type');
+
+          if (contentType && contentType.includes('application/json')) {
+            const data = await response.json();
+
+            if (!response.ok) {
+              throw new Error(data.message || data.error || 'Registration failed');
+            }
+
+            // Успешная регистрация
+            alert('Registration successful! Redirecting to login...');
+            window.location.href = '/login';
+          } else {
+            const text = await response.text();
+            throw new Error(text || 'Unexpected server response');
+          }
+        } catch (error) {
+          console.error('Registration error:', error);
+          showError(error.message || 'An unexpected error occurred.');
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+
+      // Функция показывает ошибку и трясёт форму
+      function showError(message) {
+        errorElement.textContent = message;
+        form.classList.add('shake');
+        setTimeout(() => form.classList.remove('shake'), 500);
+      }
+    });
+  </script>
+</body>
+
+</html>

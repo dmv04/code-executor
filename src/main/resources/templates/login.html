@@ -1,40 +1,88 @@
 <!DOCTYPE html>
-<html lang="en" >
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="UTF-8" />
   <title>Login</title>
-  <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
-  <script nomodule src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
-  <link rel="stylesheet" href="/css/style.css">
-  <script src="/js/signup.js" defer></script>
+
+  <!-- Подключаем Ionicons -->
+  <script type="module" src="/js/ionicons.esm.js"></script>
+  <script nomodule src="/js/ionicons.js"></script>
+
+  <!-- Стили -->
+  <link rel="stylesheet" href="/css/auth.css" />
+
+  <!-- Добавляем обработчик формы -->
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      const form = document.querySelector('form');
+      
+      form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
+        
+        fetch('/login', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            username: username,
+            password: password
+          }),
+          credentials: 'include' // Для работы с куками
+        })
+        .then(response => {
+          if (response.redirected) {
+            window.location.href = response.url;
+          } else if (!response.ok) {
+            // Показываем ошибку
+            document.querySelector('.error').style.display = 'block';
+            throw new Error('Login failed');
+          }
+          return response.json();
+        })
+        .catch(error => {
+          console.error('Error:', error);
+        });
+      });
+    });
+  </script>
 </head>
 <body>
-<body>
-    <section>
-        
-        <form action="/login" method="post">
-            <h1>Login</h1>
-            <div class="dialog-row">
-                <label th:if="${param.error}" th:text="${session['SPRING_SECURITY_LAST_EXCEPTION'].message}" class="text-center redText"></label>                   
-            </div>
-            <div class="inputbox">
-                <ion-icon name="email-outline"></ion-icon>
-                <input name="username" id="username"type="name" required>
-                <label for="">username</label>
-            </div>
-            <div class="inputbox">
-                <ion-icon name="lock-closed-outline"></ion-icon>
-                <input name="password" type="password" id="password" required>
-                <label for="">Password</label>
-            </div>
-            <div class="register">
-                <p><a href="#">Forget Password ?</a></p>
-            </div>
-            <button>Log in</button>
-            <div class="register">
-                <p>Don't have a account ?<a href="/register"> Register!!</a></p>
-            </div>
-        </form>
-    </section>
+  <section>
+    <!-- Убираем th:action и method, так как обрабатываем через JS -->
+    <form>
+      <h1>Login</h1>
+
+      <!-- Поле username -->
+      <div class="inputbox">
+        <ion-icon name="person-outline"></ion-icon>
+        <input name="username" id="username" type="text" required />
+        <label for="username">Username</label>
+      </div>
+
+      <!-- Поле password -->
+      <div class="inputbox">
+        <ion-icon name="lock-closed-outline"></ion-icon>
+        <input name="password" id="password" type="password" required />
+        <label for="password">Password</label>
+      </div>
+
+      <!-- Кнопка отправки -->
+      <button type="submit">Log in</button>
+
+      <!-- Ошибка при неверном логине/пароле -->
+      <div th:if="${param.error}" class="error" style="display: none;">
+        Invalid username or password.
+      </div>
+
+      <!-- Ссылка на регистрацию -->
+      <div class="register">
+        <p>Don't have an account? <a th:href="@{/register}">Register</a></p>
+      </div>
+    </form>
+  </section>
 </body>
-  
+</html>
